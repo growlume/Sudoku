@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Sudoku</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#E8EDF2;--paper:#F8FAFC;--ink:#16222E;--mute:#5E6E7E;--line:#B7C3CF;--accent:#2457D6;--peer:#DCE5F0;--same:#B4CBF3;--sel:#C9D9F7;--err:#C83E3E;--errbg:#F9D9D6;--s:min(94vw,500px)}
+@media (prefers-color-scheme:dark){:root{--bg:#0F161D;--paper:#17212B;--ink:#E6EDF4;--mute:#8C9CAB;--line:#34424F;--accent:#7AA2FF;--peer:#1F2C39;--same:#2F4F86;--sel:#2B4470;--err:#FF7B7B;--errbg:#4A2326}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font-family:'Sora',system-ui,-apple-system,'Segoe UI',sans-serif;display:flex;justify-content:center;padding:16px 0 32px}
+main{width:var(--s)}
+header{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
+h1{margin:0;font-size:1.9rem;font-weight:700;letter-spacing:-.03em}
+.stats{display:flex;gap:14px;font-size:.85rem;color:var(--mute);font-variant-numeric:tabular-nums}
+#time{color:var(--ink);font-weight:600}
+button{font:inherit;color:inherit;cursor:pointer}
+.levels{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;background:var(--peer);border-radius:12px;margin-bottom:14px}
+.levels button{border:0;background:none;padding:8px 0;border-radius:9px;font-size:.9rem;font-weight:600;color:var(--mute)}
+.levels button[aria-pressed=true]{background:var(--paper);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.18)}
+#board{display:grid;grid-template-columns:repeat(9,1fr);width:var(--s);height:var(--s);border:2px solid var(--ink);border-radius:6px;overflow:hidden;background:var(--paper)}
+.cell{position:relative;padding:0;border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);border-radius:0;background:var(--paper);font-size:calc(var(--s)/9*.52);line-height:1;-webkit-tap-highlight-color:transparent}
+.cell.cr{border-right:2px solid var(--ink)}
+.cell.rb{border-bottom:2px solid var(--ink)}
+.cell .v{position:absolute;inset:0;display:grid;place-items:center;font-weight:600;color:var(--accent)}
+.cell.g .v{font-weight:700;color:var(--ink)}
+.cell .n{position:absolute;inset:2px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);font-size:calc(var(--s)/9*.22);color:var(--mute)}
+.cell .n i{font-style:normal;display:grid;place-items:center}
+.cell.peer{background:var(--peer)}
+.cell.same{background:var(--same)}
+.cell.sel{background:var(--sel);outline:2px solid var(--accent);outline-offset:-2px;z-index:1}
+.cell.bad{background:var(--errbg)}
+.cell.bad .v{color:var(--err)}
+.cell:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.actions{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:16px 0 10px}
+.actions button{border:1px solid var(--line);background:var(--paper);padding:11px 0;border-radius:10px;font-size:.85rem;font-weight:600}
+.actions button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--paper)}
+#pad{display:grid;grid-template-columns:repeat(9,1fr);gap:5px}
+#pad button{border:0;background:var(--paper);border-radius:9px;padding:8px 0 6px;display:flex;flex-direction:column;align-items:center;gap:2px}
+#pad b{font-size:1.45rem;font-weight:600;color:var(--accent)}
+#pad small{font-size:.65rem;color:var(--mute)}
+#pad button:disabled{opacity:.3;cursor:default}
+.opt{display:flex;align-items:center;gap:8px;margin-top:16px;font-size:.85rem;color:var(--mute)}
+.opt input{accent-color:var(--accent);width:16px;height:16px}
+.keys{margin:10px 0 0;font-size:.75rem;line-height:1.6;color:var(--mute)}
+dialog{border:0;border-radius:16px;background:var(--paper);color:var(--ink);padding:26px;width:min(86vw,340px);text-align:center}
+dialog::backdrop{background:rgba(10,18,26,.6)}
+dialog h2{margin:0 0 8px;font-size:1.5rem;letter-spacing:-.02em}
+dialog p{margin:0 0 20px;color:var(--mute);font-size:.95rem;line-height:1.5}
+dialog .row{display:flex;gap:8px}
+dialog button{flex:1;padding:11px 0;border-radius:10px;border:1px solid var(--line);background:none;font-weight:600}
+dialog button.go{background:var(--accent);border-color:var(--accent);color:var(--paper)}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Sudoku</h1>
+    <div class="stats"><span id="time">00:00</span><span id="mist">0 mistakes</span></div>
+  </header>
+  <div class="levels" role="group" aria-label="Difficulty">
+    <button type="button" data-d="easy">Easy</button>
+    <button type="button" data-d="medium">Medium</button>
+    <button type="button" data-d="hard">Hard</button>
+  </div>
+  <div id="board" role="group" aria-label="Sudoku board"></div>
+  <div class="actions">
+    <button type="button" id="undo">Undo</button>
+    <button type="button" id="erase">Erase</button>
+    <button type="button" id="notes" aria-pressed="false">Notes off</button>
+    <button type="button" id="hint">Hint</button>
+  </div>
+  <div id="pad"></div>
+  <label class="opt"><input type="checkbox" id="chk" checked> Highlight wrong numbers</label>
+  <p class="keys">On a keyboard: 1–9 to fill, Backspace to erase, N for notes, H for a hint, arrow keys to move.</p>
+  <dialog id="win">
+    <h2>Solved!</h2>
+    <p id="winmsg"></p>
+    <div class="row"><button type="button" id="close">Close</button><button type="button" class="go" id="again">New game</button></div>
+  </dialog>
+</main>
+<script>
+(() => {
+const $ = s => document.querySelector(s), KEY = 'sudoku-save-v1', LV = {easy: 40, medium: 33, hard: 27};
+const pc = m => { let c = 0; for (; m; m &= m - 1) c++; return c; };
+const shuf = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const bi = i => (i / 27 | 0) * 3 + ((i % 9) / 3 | 0);
+const fmt = t => String(t / 60 | 0).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
+const PEER = Array.from({length: 81}, (_, i) => {
+  const s = new Set();
+  for (let j = 0; j < 81; j++) if (j !== i && ((j / 9 | 0) === (i / 9 | 0) || j % 9 === i % 9 || bi(j) === bi(i))) s.add(j);
+  return s;
+});
+
+// Backtracking solver: counts solutions up to `limit` and returns the first one found.
+function solve(g, limit, rnd) {
+  const a = g.slice(), R = Array(9).fill(0), C = Array(9).fill(0), B = Array(9).fill(0);
+  for (let i = 0; i < 81; i++) if (a[i]) { const b = 1 << a[i]; R[i / 9 | 0] |= b; C[i % 9] |= b; B[bi(i)] |= b; }
+  let n = 0, first = null;
+  (function go() {
+    let best = -1, bm = 0, bc = 10;
+    for (let i = 0; i < 81; i++) if (!a[i]) {
+      const m = ~(R[i / 9 | 0] | C[i % 9] | B[bi(i)]) & 1022, k = pc(m);
+      if (k < bc) { bc = k; best = i; bm = m; if (k < 2) break; }
+    }
+    if (best < 0) { n++; if (!first) first = a.slice(); return; }
+    if (!bm) return;
+    const ds = []; for (let d = 1; d < 10; d++) if (bm & (1 << d)) ds.push(d);
+    if (rnd) shuf(ds);
+    const r = best / 9 | 0, c = best % 9, b = bi(best);
+    for (const d of ds) {
+      const bit = 1 << d;
+      a[best] = d; R[r] |= bit; C[c] |= bit; B[b] |= bit;
+      go();
+      a[best] = 0; R[r] &= ~bit; C[c] &= ~bit; B[b] &= ~bit;
+      if (n >= limit) return;
+    }
+  })();
+  return {n, first};
+}
+
+let S, sel = -1, notesOn = false, done = false;
+const board = $('#board'), pad = $('#pad'), chk = $('#chk'), win = $('#win'), cells = [], base = [], padBtns = [];
+
+for (let i = 0; i < 81; i++) {
+  const r = i / 9 | 0, c = i % 9, b = document.createElement('button');
+  b.type = 'button';
+  base[i] = 'cell' + (c % 3 === 2 && c < 8 ? ' cr' : '') + (r % 3 === 2 && r < 8 ? ' rb' : '');
+  b.innerHTML = '<span class="v"></span><span class="n">' + '<i></i>'.repeat(9) + '</span>';
+  b.onclick = () => { sel = i; render(); };
+  board.append(b); cells.push(b);
+}
+for (let d = 1; d <= 9; d++) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.innerHTML = `<b>${d}</b><small></small>`;
+  b.onclick = () => put(d);
+  pad.append(b); padBtns.push(b);
+}
+
+function save() {
+  try { const {hist, ...rest} = S; localStorage.setItem(KEY, JSON.stringify(rest)); } catch (e) {}
+}
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && LV[s.diff] && ['v', 'sol', 'giv', 'n'].every(k => s[k] && s[k].length === 81)) { S = s; S.hist = []; return true; }
+  } catch (e) {}
+  return false;
+}
+
+function newGame(diff) {
+  const sol = solve(Array(81).fill(0), 1, true).first, p = sol.slice();
+  let clues = 81;
+  for (const i of shuf([...Array(81).keys()])) {
+    if (clues <= LV[diff]) break;
+    const o = p[i]; p[i] = 0;
+    if (solve(p, 2).n === 1) clues--; else p[i] = o;
+  }
+  S = {diff, giv: p.slice(), sol, v: p.slice(), n: Array(81).fill(0), t: 0, mist: 0, hint: 0, hist: []};
+  sel = -1; done = false; save(); render();
+}
+
+function render() {
+  const sv = sel >= 0 ? S.v[sel] : 0, left = Array(10).fill(9);
+  cells.forEach((el, i) => {
+    const v = S.v[i], nn = el.lastChild.children;
+    if (v && v === S.sol[i]) left[v]--;
+    el.firstChild.textContent = v || '';
+    for (let d = 1; d < 10; d++) nn[d - 1].textContent = (!v && S.n[i] & (1 << d)) ? d : '';
+    const bad = chk.checked && v && !S.giv[i] && v !== S.sol[i];
+    el.className = base[i] + (S.giv[i] ? ' g' : '') + (i === sel ? ' sel' : sel >= 0 && PEER[sel].has(i) ? ' peer' : '')
+      + (sv && v === sv && i !== sel ? ' same' : '') + (bad ? ' bad' : '');
+    el.setAttribute('aria-label', `Row ${(i / 9 | 0) + 1}, column ${i % 9 + 1}, ${v ? v : 'empty'}${S.giv[i] ? ', given' : ''}`);
+  });
+  padBtns.forEach((b, k) => { const d = k + 1; b.disabled = left[d] <= 0 || done; b.lastChild.textContent = Math.max(left[d], 0); b.setAttribute('aria-label', `Enter ${d}, ${Math.max(left[d], 0)} left`); });
+  document.querySelectorAll('.levels button').forEach(b => b.setAttribute('aria-pressed', b.dataset.d === S.diff));
+  $('#time').textContent = fmt(S.t);
+  $('#mist').textContent = `${S.mist} ${S.mist === 1 ? 'mistake' : 'mistakes'}`;
+  $('#notes').textContent = notesOn ? 'Notes on' : 'Notes off';
+  $('#notes').setAttribute('aria-pressed', notesOn);
+}
+
+const push = () => { S.hist.push({v: S.v.slice(), n: S.n.slice()}); if (S.hist.length > 300) S.hist.shift(); };
+const clearPeerNotes = (i, d) => { for (const j of PEER[i]) S.n[j] &= ~(1 << d); };
+
+function after() {
+  if (S.v.every((v, i) => v === S.sol[i])) {
+    done = true; localStorage.removeItem(KEY);
+    $('#winmsg').textContent = `Time ${fmt(S.t)}. Mistakes: ${S.mist}. Hints used: ${S.hint}.`;
+    render(); win.showModal(); return;
+  }
+  save(); render();
+}
+
+function put(d) {
+  if (sel < 0 || S.giv[sel] || done) return;
+  push();
+  if (notesOn && !S.v[sel]) S.n[sel] ^= 1 << d;
+  else if (S.v[sel] === d) S.v[sel] = 0;
+  else {
+    S.v[sel] = d; S.n[sel] = 0;
+    if (d !== S.sol[sel]) S.mist++; else clearPeerNotes(sel, d);
+  }
+  after();
+}
+function erase() {
+  if (sel < 0 || S.giv[sel] || done || (!S.v[sel] && !S.n[sel])) return;
+  push(); S.v[sel] = 0; S.n[sel] = 0; after();
+}
+function hint() {
+  if (done) return;
+  let t = sel;
+  if (t < 0 || S.giv[t] || S.v[t] === S.sol[t]) {
+    const open = S.v.map((v, i) => v !== S.sol[i] ? i : -1).filter(i => i >= 0);
+    if (!open.length) return;
+    t = open[Math.random() * open.length | 0];
+  }
+  push(); S.v[t] = S.sol[t]; S.n[t] = 0; clearPeerNotes(t, S.sol[t]); S.hint++; sel = t; after();
+}
+function undo() {
+  const h = S.hist.pop();
+  if (!h || done) return;
+  S.v = h.v; S.n = h.n; save(); render();
+}
+function start(diff) {
+  if (!done && S && S.v.some((v, i) => v && !S.giv[i]) && !confirm('Start a new game? Your current progress will be lost.')) return;
+  newGame(diff);
+}
+
+document.querySelectorAll('.levels button').forEach(b => b.onclick = () => start(b.dataset.d));
+$('#undo').onclick = undo; $('#erase').onclick = erase; $('#hint').onclick = hint;
+$('#notes').onclick = () => { notesOn = !notesOn; render(); };
+chk.onchange = render;
+$('#close').onclick = () => win.close();
+$('#again').onclick = () => { win.close(); newGame(S.diff); };
+
+document.addEventListener('keydown', e => {
+  if (win.open || e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key;
+  if (/^[1-9]$/.test(k)) put(+k);
+  else if (k === 'Backspace' || k === 'Delete' || k === '0') erase();
+  else if (k === 'n' || k === 'N') { notesOn = !notesOn; render(); }
+  else if (k === 'h' || k === 'H') hint();
+  else if (k.startsWith('Arrow')) {
+    e.preventDefault();
+    if (sel < 0) sel = 0;
+    else {
+      const r = sel / 9 | 0, c = sel % 9;
+      if (k === 'ArrowUp') sel = ((r + 8) % 9) * 9 + c;
+      if (k === 'ArrowDown') sel = ((r + 1) % 9) * 9 + c;
+      if (k === 'ArrowLeft') sel = r * 9 + (c + 8) % 9;
+      if (k === 'ArrowRight') sel = r * 9 + (c + 1) % 9;
+    }
+    render();
+  }
+});
+
+setInterval(() => {
+  if (!S || done || document.hidden) return;
+  S.t++; $('#time').textContent = fmt(S.t);
+  if (S.t % 5 === 0) save();
+}, 1000);
+
+if (load()) render(); else newGame('easy');
+})();
+</script>
+</body>
+</html>
